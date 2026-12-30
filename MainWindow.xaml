@@ -28,4 +28,4 @@
   </Grid>
  </Grid>
  <Button x:Name="SwitchButton" ToolTip="切换番茄钟与日历" AutomationProperties.Name="切换番茄钟与日历" HorizontalAlignment="Right" VerticalAlignment="Top" Width="34" Height="32" Padding="5" Panel.ZIndex="2" Click="SwitchPage"><Viewbox Width="19" Height="19"><Canvas Width="24" Height="24"><Path Data="M 4,8 L 19,8 M 19,8 L 16,5 M 19,8 L 16,11 M 20,16 L 5,16 M 5,16 L 8,13 M 5,16 L 8,19" Stroke="#F6FAFD" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox></Button>
- </Grid></Grid></Border><Canvas IsHitTestVisible="False" ClipToBounds="True"><Border x:Name="MorphSurface" Background="{StaticResource GlassTint}" CornerRadius="14" Visibility="Collapsed"/></Canvas></Grid></Window>
+ </Grid></Grid></Border></Grid></Window>

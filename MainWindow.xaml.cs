@@ -35,18 +35,18 @@ public partial class MainWindow : Window {
  void StopWatchingClicks(){if(mouseHook!=IntPtr.Zero)UnhookWindowsHookEx(mouseHook);mouseHook=IntPtr.Zero;mouseHookCallback=null;}
  IntPtr OnGlobalMouse(int code,IntPtr wParam,IntPtr lParam){if(code>=0&&expanded&&!settingsOpen&&(wParam.ToInt64()==0x201||wParam.ToInt64()==0x204||wParam.ToInt64()==0x207)){var point=Marshal.PtrToStructure<POINT>(lParam);if(GetWindowRect(new WindowInteropHelper(this).Handle,out var rect)&&(point.X<rect.Left||point.X>=rect.Right||point.Y<rect.Top||point.Y>=rect.Bottom))Dispatcher.BeginInvoke(new Action(()=>{if(expanded&&!settingsOpen)Collapse();}));}return CallNextHookEx(mouseHook,code,wParam,lParam);}
  readonly string dataPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EdgeTime","settings.json");
- Preferences prefs = new(); Forms.NotifyIcon? tray; Window? tab; TextBlock? tabTime,tabDate; DispatcherTimer tick=new(){Interval=TimeSpan.FromMilliseconds(200)}; long deadlineTicks; TimeSpan remaining; readonly NetworkClock clock=new(); TextBlock? calibrationStatus; bool calibrating; System.Windows.Point tabDownPoint; bool tabPressArmed,tabDragging; bool running, expanded, settingsOpen, initialized, setupDone, transitioning; int stage=0; DateTime lastInside=DateTime.Now; Window? reminder; TextBlock? reminderTextBlock; DateTime? displayedToday; DateTime calendarMonth; GlassBackdrop? mainGlass,tabGlass; Action<string>? reminderHook = null;
- public MainWindow(){ InitializeComponent(); SourceInitialized+=(_,_)=>mainGlass=MakeGlass(this); LoadPreferences(); prefs.Zone=NetworkClock.NormalizeZone(prefs.Zone); MinutesB.Text=prefs.B.ToString(); Continuous.IsChecked=prefs.Continuous; initialized=true; ApplyMode(); remaining=TimeSpan.FromMinutes(prefs.A); UpdateCountdown(); Loaded+=OnLoaded; Deactivated+=(_,_)=>{if(expanded&&!settingsOpen) Collapse();}; Closing+=(_,e)=>{if(tray!=null){e.Cancel=true; Collapse();}}; }
+ Preferences prefs = new(); Forms.NotifyIcon? tray; Window? tab; TextBlock? tabTime,tabDate; DispatcherTimer tick=new(){Interval=TimeSpan.FromMilliseconds(400)}; long deadlineTicks; TimeSpan remaining; readonly NetworkClock clock=new(); TextBlock? calibrationStatus; bool calibrating; System.Windows.Point tabDownPoint; bool tabPressArmed,tabDragging; bool running, expanded, settingsOpen, initialized, setupDone, transitioning; int stage=0; DateTime lastInside=DateTime.Now; Window? reminder; TextBlock? reminderTextBlock; DateTime? displayedToday; DateTime calendarMonth; GlassBackdrop? mainGlass; Action<string>? reminderHook = null;
+ public MainWindow(){ InitializeComponent(); LoadPreferences(); prefs.Zone=NetworkClock.NormalizeZone(prefs.Zone); MinutesB.Text=prefs.B.ToString(); Continuous.IsChecked=prefs.Continuous; initialized=true; ApplyMode(); remaining=TimeSpan.FromMinutes(prefs.A); UpdateCountdown(); Loaded+=OnLoaded; Deactivated+=(_,_)=>{if(expanded&&!settingsOpen) Collapse();}; Closing+=(_,e)=>{if(tray!=null){e.Cancel=true; Collapse();}}; }
  void LoadPreferences(){try { if(File.Exists(dataPath)) prefs=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(dataPath))??new(); } catch {} prefs.A=Math.Clamp(prefs.A,1,999); prefs.B=Math.Clamp(prefs.B,1,999); }
  void Save(){try {Directory.CreateDirectory(Path.GetDirectoryName(dataPath)!); File.WriteAllText(dataPath,JsonSerializer.Serialize(prefs));}catch{}}
  void OnLoaded(object sender,RoutedEventArgs e){
   if(setupDone)return; setupDone=true;
   var iconPath=Path.Combine(AppContext.BaseDirectory,"alarm.ico"); tray=new Forms.NotifyIcon{Icon=File.Exists(iconPath)?new Drawing.Icon(iconPath):Drawing.SystemIcons.Application,Text="Edge Time",Visible=true};
   var menu=new Forms.ContextMenuStrip(); menu.Items.Add("打开",null,(_,_)=>Expand()); menu.Items.Add("设置",null,(_,_)=>ShowSettings()); menu.Items.Add("退出",null,(_,_)=>Quit()); tray.ContextMenuStrip=menu; tray.DoubleClick+=(_,_)=>Expand();
-  tabTime=new TextBlock{Foreground=Brush("#F3FAFF"),FontSize=15,LineHeight=16,FontWeight=FontWeights.Bold,HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center}; tabDate=new TextBlock{FontSize=10,Foreground=Brush("#B9CBD4"),HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center,Margin=new Thickness(0,3,0,0)};
+  tabTime=new TextBlock{Foreground=Brush("#F3FAFF"),FontSize=15,LineHeight=16,FontWeight=FontWeights.Bold,HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center}; tabDate=new TextBlock{FontSize=10,Foreground=Brush("#E5F1FA"),HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center,Margin=new Thickness(0,3,0,0)};
   var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center}; stack.Children.Add(tabTime); stack.Children.Add(tabDate);
-  tab=new Window{Width=37,Height=84,WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,ResizeMode=ResizeMode.NoResize,Content=new Border{Background=Brush("#786F7580"),BorderThickness=new Thickness(0),CornerRadius=new CornerRadius(14),Child=stack}};
-  tab.SourceInitialized+=(_,_)=>tabGlass=MakeGlass(tab);tab.MouseLeftButtonDown+=TabDown;tab.MouseMove+=TabMove;tab.MouseLeftButtonUp+=TabUp;PlaceTab();tab.Show();SetStartup(prefs.Startup);Hide();tick.Tick+=Tick;tick.Start();UpdateClock();SystemEvents.PowerModeChanged+=PowerModeChanged;_ = SyncClockAsync(); }
+  tab=new Window{Width=37,Height=84,WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,ResizeMode=ResizeMode.NoResize,Content=new Border{Background=Brush("#AA303945"),BorderThickness=new Thickness(0),CornerRadius=new CornerRadius(14),Child=stack}};
+  tab.SourceInitialized+=(_,_)=>DesktopVisibility.ToolWindow(tab);tab.MouseLeftButtonDown+=TabDown;tab.MouseMove+=TabMove;tab.MouseLeftButtonUp+=TabUp;PlaceTab();tab.Show();SetStartup(prefs.Startup);Hide();tick.Tick+=Tick;tick.Start();UpdateClock();SystemEvents.PowerModeChanged+=PowerModeChanged;_ = SyncClockAsync(); }
  void TabDown(object sender,MouseButtonEventArgs e){if(tab==null)return;tabDownPoint=e.GetPosition(tab);tabPressArmed=true;tabDragging=false;tab.CaptureMouse();e.Handled=true;}
  void TabMove(object sender,MouseEventArgs e){if(tab==null||!tabPressArmed||tabDragging||e.LeftButton!=MouseButtonState.Pressed)return;var p=e.GetPosition(tab);if(Math.Abs(p.X-tabDownPoint.X)<4&&Math.Abs(p.Y-tabDownPoint.Y)<4)return;tabDragging=true;tab.ReleaseMouseCapture();try{tab.DragMove();}catch(InvalidOperationException){}var area=SystemParameters.WorkArea;prefs.LeftEdge=tab.Left+tab.Width/2<area.Left+area.Width/2;prefs.Vertical=Math.Clamp((tab.Top-area.Top)/(area.Height-tab.Height),0,1);PlaceTab();Save();tabPressArmed=false;tabDragging=false;}
  void TabUp(object sender,MouseButtonEventArgs e){if(tab==null)return;bool open=tabPressArmed&&!tabDragging;tabPressArmed=false;tab.ReleaseMouseCapture();if(open)Expand();e.Handled=true;}
@@ -55,21 +55,94 @@ public partial class MainWindow : Window {
  void SetCalibrationStatus(string text){if(calibrationStatus!=null)calibrationStatus.Text=text;}
  static Brush Brush(string color)=>(Brush)new BrushConverter().ConvertFromString(color)!;
  void PlaceTab(){if(tab==null)return; var a=SystemParameters.WorkArea; tab.Left=prefs.LeftEdge?a.Left:a.Right-tab.Width; tab.Top=a.Top+Math.Clamp(prefs.Vertical,0,1)*(a.Height-tab.Height);}
- void Expand(){if(fullscreenHidden)return;if(expanded||transitioning||tab==null)return;expanded=true;transitioning=true;var a=SystemParameters.WorkArea;double w=261,h=285,tw=tab.Width,th=tab.Height;double endTop=Math.Clamp(tab.Top-(h-th)/2,a.Top,a.Bottom-h),endLeft=prefs.LeftEdge?a.Left:a.Right-w;double dx=tab.Left-endLeft,dy=tab.Top-endTop;Width=w;Height=h;Left=endLeft;Top=endTop;
-  ShellBorder.Opacity=0;MorphSurface.Visibility=Visibility.Visible;MorphSurface.Opacity=1;MorphSurface.Width=tw;MorphSurface.Height=th;Canvas.SetLeft(MorphSurface,dx);Canvas.SetTop(MorphSurface,dy);mainGlass?.PrepareMorph(tw,th,dx,dy);Show();tab.Hide();Activate();WatchOutsideClicks();
-  Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{if(!expanded)return;mainGlass?.Morph(tw,th,dx,dy,true,220);var ease=new CubicEase{EasingMode=EasingMode.EaseOut};var d=TimeSpan.FromMilliseconds(220);var widthAnim=new DoubleAnimation(tw,w,d){EasingFunction=ease,FillBehavior=FillBehavior.HoldEnd};widthAnim.Completed+=(_,_)=>{MorphSurface.Visibility=Visibility.Collapsed;MorphSurface.BeginAnimation(WidthProperty,null);MorphSurface.BeginAnimation(HeightProperty,null);MorphSurface.BeginAnimation(Canvas.LeftProperty,null);MorphSurface.BeginAnimation(Canvas.TopProperty,null);MorphSurface.BeginAnimation(OpacityProperty,null);ShellBorder.BeginAnimation(OpacityProperty,null);ShellBorder.Opacity=1;transitioning=false;mainGlass?.ResetMorph();};MorphSurface.BeginAnimation(WidthProperty,widthAnim);MorphSurface.BeginAnimation(HeightProperty,new DoubleAnimation(th,h,d){EasingFunction=ease});MorphSurface.BeginAnimation(Canvas.LeftProperty,new DoubleAnimation(dx,0,d){EasingFunction=ease});MorphSurface.BeginAnimation(Canvas.TopProperty,new DoubleAnimation(dy,0,d){EasingFunction=ease});MorphSurface.BeginAnimation(OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(70)){BeginTime=TimeSpan.FromMilliseconds(150)});ShellBorder.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(70)){BeginTime=TimeSpan.FromMilliseconds(150),FillBehavior=FillBehavior.HoldEnd});})); }
- void Collapse(){if(!expanded)return;expanded=false;StopWatchingClicks();transitioning=true;PlaceTab();if(tab==null){Hide();transitioning=false;return;}double w=Width,h=Height,tw=tab.Width,th=tab.Height,dx=tab.Left-Left,dy=tab.Top-Top;MorphSurface.Visibility=Visibility.Visible;MorphSurface.Width=w;MorphSurface.Height=h;Canvas.SetLeft(MorphSurface,0);Canvas.SetTop(MorphSurface,0);MorphSurface.Opacity=0;mainGlass?.Morph(tw,th,dx,dy,false,170);var ease=new CubicEase{EasingMode=EasingMode.EaseOut};var d=TimeSpan.FromMilliseconds(170);var anim=new DoubleAnimation(w,tw,d){EasingFunction=ease};anim.Completed+=(_,_)=>{Hide();mainGlass?.ResetMorph();MorphSurface.Visibility=Visibility.Collapsed;MorphSurface.BeginAnimation(WidthProperty,null);MorphSurface.BeginAnimation(HeightProperty,null);MorphSurface.BeginAnimation(Canvas.LeftProperty,null);MorphSurface.BeginAnimation(Canvas.TopProperty,null);MorphSurface.BeginAnimation(OpacityProperty,null);ShellBorder.BeginAnimation(OpacityProperty,null);ShellBorder.Opacity=1;if(!fullscreenHidden)tab.Show();transitioning=false;};ShellBorder.BeginAnimation(OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(50)));MorphSurface.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(50)));MorphSurface.BeginAnimation(WidthProperty,anim);MorphSurface.BeginAnimation(HeightProperty,new DoubleAnimation(h,th,d){EasingFunction=ease});MorphSurface.BeginAnimation(Canvas.LeftProperty,new DoubleAnimation(0,dx,d){EasingFunction=ease});MorphSurface.BeginAnimation(Canvas.TopProperty,new DoubleAnimation(0,dy,d){EasingFunction=ease}); }
+ bool glassAttempted;
+ void Expand(){
+  if(fullscreenHidden||expanded||transitioning||tab==null)return;
+  expanded=true;
+  var area=SystemParameters.WorkArea;
+  Left=prefs.LeftEdge?area.Left:area.Right-Width;
+  Top=Math.Clamp(tab.Top-(Height-tab.Height)/2,area.Top,area.Bottom-Height);
+  if(running){remaining=Remaining();UpdateCountdown();}
+  ShellBorder.BeginAnimation(OpacityProperty,null);
+  Show();
+  tab.Hide();
+  Activate();
+  if(!expanded)return;
+  WatchOutsideClicks();
+  // Keep text legible from the first frame. Only the panel uses a blur surface.
+  if(SystemParameters.ClientAreaAnimation)
+   ShellBorder.BeginAnimation(OpacityProperty,new DoubleAnimation(0.65,1,TimeSpan.FromMilliseconds(125)){FillBehavior=FillBehavior.Stop});
+  if(!glassAttempted)Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,new Action(()=>{
+   if(!expanded||glassAttempted||!IsVisible)return;
+   glassAttempted=true;
+   mainGlass=MakeGlass(this);
+  }));
+ }
+ void Collapse(){
+  if(!expanded)return;
+  expanded=false;
+  StopWatchingClicks();
+  PlaceTab();
+  void Finish(){
+   Hide();
+   ShellBorder.BeginAnimation(OpacityProperty,null);
+   if(!fullscreenHidden)tab?.Show();
+   transitioning=false;
+  }
+  if(!SystemParameters.ClientAreaAnimation){Finish();return;}
+  transitioning=true;
+  var fade=new DoubleAnimation(ShellBorder.Opacity,0,TimeSpan.FromMilliseconds(90));
+  fade.Completed+=(_,_)=>Finish();
+  ShellBorder.BeginAnimation(OpacityProperty,fade);
+ }
  void DragHeader(object sender,MouseButtonEventArgs e){ if(e.LeftButton!=MouseButtonState.Pressed)return; BeginAnimation(LeftProperty,null); try{DragMove();}catch(InvalidOperationException){return;} var a=SystemParameters.WorkArea; prefs.LeftEdge=(Left+Width/2)<(a.Left+a.Width/2); Left=prefs.LeftEdge?a.Left:a.Right-Width; Top=Math.Clamp(Top,a.Top,a.Bottom-Height); prefs.Vertical=Math.Clamp((Top+Height/2-(tab?.Height??84)/2-a.Top)/(a.Height-(tab?.Height??84)),0,1); lastInside=DateTime.Now; Save(); }
  GlassBackdrop? MakeGlass(Window window){DesktopVisibility.ToolWindow(window);try{return new GlassBackdrop(window);}catch{if(window==this)ShellBorder.Background=Brush("#F26F7580");else if(window.Content is Border border)border.Background=Brush("#F26F7580");return null;}}
  TimeSpan Remaining(){return TimeSpan.FromSeconds((deadlineTicks-Stopwatch.GetTimestamp())/(double)Stopwatch.Frequency);}
+ void SetTickRate(){
+  var interval=TimeSpan.FromMilliseconds(running||prefs.ShowSeconds?200:400);
+  if(tick.Interval!=interval)tick.Interval=interval;
+ }
  void StartDeadline(TimeSpan value){deadlineTicks=Stopwatch.GetTimestamp()+(long)(value.TotalSeconds*Stopwatch.Frequency);}
- void Tick(object? sender,EventArgs e){UpdateFullscreenVisibility();UpdateClock();if(!running)return;remaining=Remaining();if(remaining<=TimeSpan.Zero){running=false;remaining=TimeSpan.Zero;UpdateCountdown();ShowReminder();if(prefs.Continuous){stage=1-stage;remaining=TimeSpan.FromMinutes(stage==0?prefs.A:prefs.B);StartDeadline(remaining);running=true;UpdateCountdown();}else{StartButton.Content="开始";SetTimerControls();}}else UpdateCountdown();}
- void UpdateClock(){var value=clock.InZone(prefs.Zone);if(value==null){if(tabTime!=null)tabTime.Text="--\n--";if(tabDate!=null)tabDate.Text="--/--";FullTime.Text="--:--";return;}var now=value.Value;string hours=prefs.Use12Hour?now.ToString("hh"):now.ToString("HH");if(tabTime!=null)tabTime.Text=hours+"\n"+now.ToString("mm")+(prefs.ShowSeconds?"\n"+now.ToString("ss"):"");if(tabDate!=null)tabDate.Text=(prefs.Use12Hour?now.ToString("tt",CultureInfo.InvariantCulture)+"\n":"")+now.ToString("M/d");FullTime.Text=hours+now.ToString(prefs.ShowSeconds?":mm:ss":":mm")+(prefs.Use12Hour?" "+now.ToString("tt",CultureInfo.InvariantCulture):"");FullTime.FontSize=prefs.ShowSeconds&&prefs.Use12Hour?23:28;if(displayedToday!=now.Date){displayedToday=now.Date;if(calendarMonth==default)calendarMonth=new DateTime(now.Year,now.Month,1);RenderCalendar();}}
+ long nextClockRefresh;
+ void Tick(object? sender,EventArgs e){
+  UpdateFullscreenVisibility();
+  if(!fullscreenHidden && Stopwatch.GetTimestamp()>=nextClockRefresh)UpdateClock();
+  if(!running)return;
+  remaining=Remaining();
+  if(remaining>TimeSpan.Zero){
+   if(expanded)UpdateCountdownText();
+   return;
+  }
+  running=false;
+  remaining=TimeSpan.Zero;
+  ShowReminder();
+  if(prefs.Continuous){
+   stage=1-stage;
+   remaining=TimeSpan.FromMinutes(stage==0?prefs.A:prefs.B);
+   StartDeadline(remaining);
+   running=true;
+  }else StartButton.Content="开始";
+  UpdateCountdown();
+ }
+ void UpdateClock(){
+  SetTickRate();
+  var value=clock.InZone(prefs.Zone);
+  // Successful calibration and settings changes also call UpdateClock directly.
+  nextClockRefresh=long.MaxValue;
+  if(value==null){if(tabTime!=null)tabTime.Text="--\n--";if(tabDate!=null)tabDate.Text="--/--";FullTime.Text="--:--";return;}var now=value.Value;
+  long period=prefs.ShowSeconds?TimeSpan.TicksPerSecond:TimeSpan.TicksPerMinute;
+  long untilBoundary=period-now.Ticks%period;
+  nextClockRefresh=Stopwatch.GetTimestamp()+(long)(untilBoundary/(double)TimeSpan.TicksPerSecond*Stopwatch.Frequency);
+  string hours=prefs.Use12Hour?now.ToString("hh"):now.ToString("HH");if(tabTime!=null)tabTime.Text=hours+"\n"+now.ToString("mm")+(prefs.ShowSeconds?"\n"+now.ToString("ss"):"");if(tabDate!=null)tabDate.Text=(prefs.Use12Hour?now.ToString("tt",CultureInfo.InvariantCulture)+"\n":"")+now.ToString("M/d");FullTime.Text=hours+now.ToString(prefs.ShowSeconds?":mm:ss":":mm")+(prefs.Use12Hour?" "+now.ToString("tt",CultureInfo.InvariantCulture):"");FullTime.FontSize=prefs.ShowSeconds&&prefs.Use12Hour?23:28;if(displayedToday!=now.Date){displayedToday=now.Date;if(calendarMonth==default)calendarMonth=new DateTime(now.Year,now.Month,1);RenderCalendar();}}
  void PreviousMonth(object sender,RoutedEventArgs e){calendarMonth=calendarMonth.AddMonths(-1);RenderCalendar();}
  void NextMonth(object sender,RoutedEventArgs e){calendarMonth=calendarMonth.AddMonths(1);RenderCalendar();}
  void RenderCalendar(){if(calendarMonth==default)return;MonthTitle.Text=calendarMonth.ToString("MMM yyyy",CultureInfo.GetCultureInfo("en-US")).ToUpperInvariant();WeekHeader.Children.Clear();CalendarDays.Children.Clear();string[] names=prefs.Monday?new[]{"一","二","三","四","五","六","日"}:new[]{"日","一","二","三","四","五","六"};foreach(var name in names)WeekHeader.Children.Add(new TextBlock{Text=name,Foreground=Brush("#F0FAFF"),FontSize=11,TextAlignment=TextAlignment.Center,VerticalAlignment=VerticalAlignment.Center});int offset=((int)calendarMonth.DayOfWeek-(prefs.Monday?1:0)+7)%7;DateTime first=calendarMonth.AddDays(-offset);for(int i=0;i<42;i++){var date=first.AddDays(i);bool today=displayedToday==date.Date;bool active=date.Month==calendarMonth.Month;var label=new TextBlock{Text=date.Day.ToString(),FontSize=13,FontWeight=today?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Center,Foreground=Brush(today?"#153D54":active?"#F7FCFF":"#A7C6D4")};CalendarDays.Children.Add(new Border{Width=28,Height=24,CornerRadius=new CornerRadius(8),Background=today?Brush("#D0E9F4"):Brushes.Transparent,Child=label});}}
- void UpdateCountdown(){var seconds=Math.Max(0,(int)Math.Ceiling(remaining.TotalSeconds));CountdownText.Text=$"{seconds/60:00}:{seconds%60:00}";MinutesB.Text=(stage==0?prefs.B:prefs.A).ToString();SetTimerControls();}
- void SetTimerControls(){var visible=running?Visibility.Hidden:Visibility.Visible;MinusA.Visibility=visible;PlusA.Visibility=visible;MinusB.Visibility=visible;PlusB.Visibility=visible;TimerTitle.Visibility=visible;ModeArea.Visibility=visible;SecondDuration.Visibility=prefs.Continuous&&!running?Visibility.Visible:Visibility.Hidden;Continuous.IsEnabled=!running;}
+ void UpdateCountdown(){UpdateCountdownText();MinutesB.Text=(stage==0?prefs.B:prefs.A).ToString();SetTimerControls();}
+ int lastCountdownSeconds=-1;
+ void UpdateCountdownText(){var seconds=Math.Max(0,(int)Math.Ceiling(remaining.TotalSeconds));if(seconds==lastCountdownSeconds)return;lastCountdownSeconds=seconds;CountdownText.Text=$"{seconds/60:00}:{seconds%60:00}";}
+ void SetTimerControls(){
+  SetTickRate();
+  var visible=running?Visibility.Hidden:Visibility.Visible;MinusA.Visibility=visible;PlusA.Visibility=visible;MinusB.Visibility=visible;PlusB.Visibility=visible;TimerTitle.Visibility=visible;ModeArea.Visibility=visible;SecondDuration.Visibility=prefs.Continuous&&!running?Visibility.Visible:Visibility.Hidden;Continuous.IsEnabled=!running;}
  void ModeChanged(object s,RoutedEventArgs e){if(!initialized)return;prefs.Continuous=Continuous.IsChecked==true;ResetTimer(s,e);Save();}
  void ApplyMode(){SetTimerControls();}
  void Adjust(object s,RoutedEventArgs e){var tag=(string)((ButtonBase)s).Tag; var delta=tag.EndsWith("+")?1:-1; bool first=tag[0]=='a'?stage==0:stage!=0; int old=first?prefs.A:prefs.B; int value=Math.Clamp(old+delta,1,999); int applied=value-old; if(first)prefs.A=value;else prefs.B=value; if(tag[0]=='a'&&applied!=0){if(running){deadlineTicks+=(long)(applied*60d*Stopwatch.Frequency);remaining=Remaining();}else remaining=TimeSpan.FromMinutes(value);if(remaining<TimeSpan.Zero)remaining=TimeSpan.Zero;} UpdateCountdown(); Save();}
@@ -83,5 +156,5 @@ public partial class MainWindow : Window {
  void SetStartup(bool enabled){using var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true); if(enabled){var exe=Environment.ProcessPath; if(exe!=null)key?.SetValue("EdgeTime",$"\"{exe}\"");}else key?.DeleteValue("EdgeTime",false);}
  string ReminderMessage()=>stage==1&&prefs.Continuous?prefs.RestReminderText:prefs.ReminderText;
  void ShowReminder(){if(fullscreenHidden){pendingFullscreenReminder=true;return;}string message=ReminderMessage();if(reminderHook!=null){reminderHook(message);return;}System.Media.SystemSounds.Asterisk.Play();if(reminder!=null){if(reminderTextBlock!=null)reminderTextBlock.Text=message;reminder.Activate();return;}var w=new Window{Title="Edge Time",Width=390,MinHeight=205,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterScreen,WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,Foreground=Brushes.White,Topmost=true,ShowInTaskbar=true};var p=new StackPanel{Margin=new Thickness(28)};reminderTextBlock=new TextBlock{Text=message,FontSize=25,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,24)};p.Children.Add(reminderTextBlock);var ok=new Button{Content="知道了",Width=100,HorizontalAlignment=HorizontalAlignment.Left,Background=Brush("#688798")};ok.Click+=(_,_)=>w.Close();p.Children.Add(ok);w.Content=new Border{Background=Brush("#D96F7580"),CornerRadius=new CornerRadius(18),Child=p};w.Closed+=(_,_)=>{reminder=null;reminderTextBlock=null;};reminder=w;w.Show();w.Activate();}
- void Quit(){SystemEvents.PowerModeChanged-=PowerModeChanged;tick.Stop();StopWatchingClicks();mainGlass?.Dispose();tabGlass?.Dispose();tray?.Dispose();tray=null;tab?.Close();System.Windows.Application.Current.Shutdown();}
+ void Quit(){SystemEvents.PowerModeChanged-=PowerModeChanged;tick.Stop();StopWatchingClicks();mainGlass?.Dispose();tray?.Dispose();tray=null;tab?.Close();System.Windows.Application.Current.Shutdown();}
 }

@@ -24,8 +24,9 @@ internal static class DesktopVisibility {
  public static bool FullscreenOn(Window window){
   var front=GetForegroundWindow();if(front==IntPtr.Zero||IsIconic(front))return false;
   GetWindowThreadProcessId(front,out uint pid);if(pid==(uint)Environment.ProcessId)return false;
+  if(!CoversMonitor(front,new WindowInteropHelper(window).Handle))return false;
   var name=new StringBuilder(256);GetClassName(front,name,name.Capacity);if(name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")return false;
-  return CoversMonitor(front,new WindowInteropHelper(window).Handle);
+  return true;
  }
  internal static bool CoversMonitor(IntPtr front,IntPtr target){
   var monitor=MonitorFromWindow(front,2);if(monitor!=MonitorFromWindow(target,2))return false;
@@ -43,13 +44,19 @@ public partial class MainWindow {
   if(tab==null)return;
   bool hide=DesktopVisibility.FullscreenOn(tab);
   if(hide){
+   if(fullscreenHidden)return;
    fullscreenHidden=true;
-   if(expanded||transitioning){expanded=false;transitioning=false;StopWatchingClicks();MorphSurface.BeginAnimation(WidthProperty,null);MorphSurface.BeginAnimation(HeightProperty,null);MorphSurface.BeginAnimation(System.Windows.Controls.Canvas.LeftProperty,null);MorphSurface.BeginAnimation(System.Windows.Controls.Canvas.TopProperty,null);MorphSurface.BeginAnimation(OpacityProperty,null);ShellBorder.BeginAnimation(OpacityProperty,null);ShellBorder.Opacity=1;MorphSurface.Visibility=Visibility.Collapsed;mainGlass?.ResetMorph();}
+   expanded=false;
+   transitioning=false;
+   StopWatchingClicks();
+   ShellBorder.BeginAnimation(OpacityProperty,null);
    Hide();tab.Hide();
    foreach(Window window in Application.Current.Windows)if(window!=this&&window!=tab&&window.IsVisible){fullscreenAuxiliary.Add(window);window.Hide();}
   }else if(fullscreenHidden){
    fullscreenHidden=false;
-   if(!transitioning){expanded=false;StopWatchingClicks();Hide();mainGlass?.ResetMorph();PlaceTab();tab.Show();}
+   UpdateClock();
+   PlaceTab();
+   tab.Show();
    foreach(var window in fullscreenAuxiliary.ToArray())if(Application.Current.Windows.Cast<Window>().Contains(window))window.Show();
    fullscreenAuxiliary.Clear();
    if(pendingFullscreenReminder){pendingFullscreenReminder=false;ShowReminder();}

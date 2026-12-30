@@ -27,7 +27,7 @@ internal sealed class GlassBackdrop : IDisposable {
  static IntPtr queue;
  readonly Window window; readonly IntPtr front,back;
  readonly Compositor compositor; readonly DesktopWindowTarget target; readonly SpriteVisual visual; readonly CompositionEffectBrush brush; readonly CompositionRoundedRectangleGeometry clipShape; readonly CompositionGeometricClip clip;
- int oldWidth,oldHeight; bool disposed,morphing;
+ int oldWidth,oldHeight; bool disposed;
  public GlassBackdrop(Window w){
   window=w; front=new WindowInteropHelper(w).Handle;
   if(queue==IntPtr.Zero){var options=new QueueOptions{Size=12,Thread=2,Apartment=2};int result=CreateDispatcherQueueController(options,out queue);if(result<0)Marshal.ThrowExceptionForHR(result);}
@@ -45,13 +45,6 @@ internal sealed class GlassBackdrop : IDisposable {
  void Closed(object? s,EventArgs e)=>Dispose();
  void Changed(object? s,EventArgs e)=>Sync();
  void VisibilityChanged(object s,DependencyPropertyChangedEventArgs e)=>Sync();
- void Sync(){if(disposed)return;if(!window.IsVisible){ShowWindow(back,0);return;}if(!GetWindowRect(front,out var r))return;int w=Math.Max(1,r.Right-r.Left),h=Math.Max(1,r.Bottom-r.Top);if(!morphing)visual.Size=new Vector2(w,h);if(w!=oldWidth||h!=oldHeight){int radius=(int)((window.Width<100?28:32)*GetDpiForWindow(front)/96.0);if(!morphing)clipShape.Size=new Vector2(w,h);clipShape.CornerRadius=new Vector2(radius/2f);SetWindowRgn(back,CreateRoundRectRgn(0,0,w+1,h+1,radius,radius),true);oldWidth=w;oldHeight=h;}SetWindowPos(back,front,r.Left,r.Top,w,h,0x0010|0x0040);}
- public void PrepareMorph(double width,double height,double x,double y){if(disposed)return;float dpi=GetDpiForWindow(front)/96f;morphing=true;visual.Size=new Vector2((float)width*dpi,(float)height*dpi);clipShape.Size=visual.Size;visual.Offset=new Vector3((float)x*dpi,(float)y*dpi,0);}
- // Animate only compositor visuals; the native and WPF windows remain at their final bounds.
- public void Morph(double startWidth,double startHeight,double startX,double startY,bool expand,int milliseconds){
-  if(disposed||!GetWindowRect(front,out var r))return;float dpi=GetDpiForWindow(front)/96f;var full=new Vector2(r.Right-r.Left,r.Bottom-r.Top);var small=new Vector2((float)startWidth*dpi,(float)startHeight*dpi);var offset=new Vector3((float)startX*dpi,(float)startY*dpi,0);var fromSize=expand?small:full;var toSize=expand?full:small;var fromOffset=expand?offset:Vector3.Zero;var toOffset=expand?Vector3.Zero:offset;
-  morphing=true;var easing=compositor.CreateCubicBezierEasingFunction(new Vector2(1f/3f,1),new Vector2(2f/3f,1));var size=compositor.CreateVector2KeyFrameAnimation();size.Duration=TimeSpan.FromMilliseconds(milliseconds);size.InsertKeyFrame(0,fromSize);size.InsertKeyFrame(1,toSize,easing);var position=compositor.CreateVector3KeyFrameAnimation();position.Duration=size.Duration;position.InsertKeyFrame(0,fromOffset);position.InsertKeyFrame(1,toOffset,easing);var radius=compositor.CreateVector2KeyFrameAnimation();radius.Duration=size.Duration;radius.InsertKeyFrame(0,new Vector2((expand?14:16)*dpi));radius.InsertKeyFrame(1,new Vector2((expand?16:14)*dpi),easing);visual.StartAnimation("Size",size);clipShape.StartAnimation("Size",size);clipShape.StartAnimation("CornerRadius",radius);visual.StartAnimation("Offset",position);
- }
- public void ResetMorph(){if(disposed)return;morphing=false;visual.StopAnimation("Size");visual.StopAnimation("Offset");clipShape.StopAnimation("Size");clipShape.StopAnimation("CornerRadius");visual.Offset=Vector3.Zero;oldWidth=0;oldHeight=0;Sync();}
+ void Sync(){if(disposed)return;if(!window.IsVisible){ShowWindow(back,0);return;}if(!GetWindowRect(front,out var r))return;int w=Math.Max(1,r.Right-r.Left),h=Math.Max(1,r.Bottom-r.Top);visual.Size=new Vector2(w,h);if(w!=oldWidth||h!=oldHeight){int radius=(int)(32*GetDpiForWindow(front)/96.0);clipShape.Size=new Vector2(w,h);clipShape.CornerRadius=new Vector2(radius/2f);SetWindowRgn(back,CreateRoundRectRgn(0,0,w+1,h+1,radius,radius),true);oldWidth=w;oldHeight=h;}SetWindowPos(back,front,r.Left,r.Top,w,h,0x0010|0x0040);}
  public void Dispose(){if(disposed)return;disposed=true;window.LocationChanged-=Changed;window.SizeChanged-=Changed;window.IsVisibleChanged-=VisibilityChanged;window.Closed-=Closed;target.Root=null;brush.Dispose();visual.Dispose();clip.Dispose();clipShape.Dispose();target.Dispose();compositor.Dispose();DestroyWindow(back);}
 }
