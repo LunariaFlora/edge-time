@@ -21,7 +21,7 @@ struct Effect : winrt::implements<Effect,ge::IGraphicsEffect,ge::IGraphicsEffect
  HRESULT STDMETHODCALLTYPE GetProperty(UINT index,Prop** value) noexcept override try {using winrt::Windows::Foundation::PropertyValue;
   if(filter==Filter::Saturation){
    if(index!=0)return E_BOUNDS;
-   *value=PropertyValue::CreateSingle(0.22f).as<Prop>().detach();
+   *value=PropertyValue::CreateSingle(0.94f).as<Prop>().detach();
    return S_OK;
   }
   switch(index){case 0:*value=PropertyValue::CreateSingle(18.f).as<Prop>().detach();break;case 1:*value=PropertyValue::CreateUInt32(1).as<Prop>().detach();break;case 2:*value=PropertyValue::CreateUInt32(1).as<Prop>().detach();break;default:return E_BOUNDS;}return S_OK;}catch(...){return winrt::to_hresult();}
@@ -31,8 +31,8 @@ struct Effect : winrt::implements<Effect,ge::IGraphicsEffect,ge::IGraphicsEffect
 extern "C" __declspec(dllexport) HRESULT __stdcall CreateBlur(IInspectable* input, void** output) noexcept {try {winrt::Windows::Foundation::IInspectable inspected{nullptr};winrt::copy_from_abi(inspected,input);auto compositor=inspected.as<winrt::Windows::UI::Composition::Compositor>();
   auto background=winrt::Windows::UI::Composition::CompositionEffectSourceParameter(L"background");
   auto blur=winrt::make_self<Effect>(Filter::Blur,background);
-  auto neutral=winrt::make_self<Effect>(Filter::Saturation,blur.as<ge::IGraphicsEffectSource>());
-  auto factory=compositor.CreateEffectFactory(neutral.as<ge::IGraphicsEffect>());
+  auto frosted=winrt::make_self<Effect>(Filter::Saturation,blur.as<ge::IGraphicsEffectSource>());
+  auto factory=compositor.CreateEffectFactory(frosted.as<ge::IGraphicsEffect>());
   auto brush=factory.CreateBrush();
   brush.SetSourceParameter(L"background",compositor.CreateBackdropBrush());
   *output=winrt::detach_abi(brush);

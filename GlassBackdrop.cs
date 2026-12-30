@@ -44,7 +44,11 @@ internal sealed class GlassBackdrop : IDisposable {
  }
  void Closed(object? s,EventArgs e)=>Dispose();
  void Changed(object? s,EventArgs e)=>Sync();
- void VisibilityChanged(object s,DependencyPropertyChangedEventArgs e)=>Sync();
- void Sync(){if(disposed)return;if(!window.IsVisible){ShowWindow(back,0);return;}if(!GetWindowRect(front,out var r))return;int w=Math.Max(1,r.Right-r.Left),h=Math.Max(1,r.Bottom-r.Top);visual.Size=new Vector2(w,h);if(w!=oldWidth||h!=oldHeight){int radius=(int)(32*GetDpiForWindow(front)/96.0);clipShape.Size=new Vector2(w,h);clipShape.CornerRadius=new Vector2(radius/2f);SetWindowRgn(back,CreateRoundRectRgn(0,0,w+1,h+1,radius,radius),true);oldWidth=w;oldHeight=h;}SetWindowPos(back,front,r.Left,r.Top,w,h,0x0010|0x0040);}
+ void VisibilityChanged(object s,DependencyPropertyChangedEventArgs e){
+  if(!window.IsVisible){Sync();return;}
+  // WPF may still be placing the topmost HWND when visibility changes.
+  window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(Sync));
+ }
+ void Sync(){if(disposed)return;if(!window.IsVisible){ShowWindow(back,0);return;}if(!GetWindowRect(front,out var r))return;int w=Math.Max(1,r.Right-r.Left),h=Math.Max(1,r.Bottom-r.Top);visual.Size=new Vector2(w,h);if(w!=oldWidth||h!=oldHeight){double diameter=window.Content is System.Windows.Controls.Border frame ? 2*frame.CornerRadius.TopLeft : 32;int radius=(int)(diameter*GetDpiForWindow(front)/96.0);clipShape.Size=new Vector2(w,h);clipShape.CornerRadius=new Vector2(radius/2f);SetWindowRgn(back,CreateRoundRectRgn(0,0,w+1,h+1,radius,radius),true);oldWidth=w;oldHeight=h;}SetWindowPos(back,front,r.Left,r.Top,w,h,0x0010|0x0040);}
  public void Dispose(){if(disposed)return;disposed=true;window.LocationChanged-=Changed;window.SizeChanged-=Changed;window.IsVisibleChanged-=VisibilityChanged;window.Closed-=Closed;target.Root=null;brush.Dispose();visual.Dispose();clip.Dispose();clipShape.Dispose();target.Dispose();compositor.Dispose();DestroyWindow(back);}
 }

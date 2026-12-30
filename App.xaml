@@ -1,7 +1,11 @@
 <Application x:Class="EdgeTime.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" StartupUri="MainWindow.xaml"><Application.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="SettingsStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+<LinearGradientBrush x:Key="TabTint" StartPoint="0,0" EndPoint="0,1">
+ <GradientStop Color="#571E1E1E" Offset="0"/>
+ <GradientStop Color="#6B121212" Offset="1"/>
+</LinearGradientBrush>
 <LinearGradientBrush x:Key="GlassTint" StartPoint="0,0" EndPoint="0.35,1">
- <GradientStop Color="#99191919" Offset="0"/>
- <GradientStop Color="#B0101010" Offset="1"/>
+ <GradientStop Color="#85080808" Offset="0"/>
+ <GradientStop Color="#92090909" Offset="1"/>
 </LinearGradientBrush>
 <LinearGradientBrush x:Key="GlassRim" StartPoint="0,0" EndPoint="0.3,1">
  <GradientStop Color="#59FFFFFF" Offset="0"/>
